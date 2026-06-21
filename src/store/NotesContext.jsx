@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import * as api from '../services/api';
+import { useAuth } from './AuthContext';
 
 const NotesContext = createContext();
 
@@ -7,15 +8,26 @@ export const useNotes = () => useContext(NotesContext);
 
 export const NotesProvider = ({ children }) => {
     const [notes, setNotes] = useState([]);
+    const [folders, setFolders] = useState([]);
     const [searchQuery, setSearchQuery] = useState('');
+    const { user } = useAuth();
 
     useEffect(() => {
-        const loadNotes = async () => {
-            const data = await api.fetchNotes();
-            setNotes(data);
+        const loadData = async () => {
+            if (user) {
+                const [notesData, foldersData] = await Promise.all([
+                    api.fetchNotes(),
+                    api.fetchFolders()
+                ]);
+                setNotes(notesData);
+                setFolders(foldersData);
+            } else {
+                setNotes([]);
+                setFolders([]);
+            }
         };
-        loadNotes();
-    }, []);
+        loadData();
+    }, [user]);
 
     const addNote = async (note) => {
         const newNote = await api.createNote(note);
@@ -36,8 +48,23 @@ export const NotesProvider = ({ children }) => {
         return notes.find(note => note.id === id);
     }, [notes]);
 
+    const addFolder = async (name) => {
+        const newFolder = await api.createFolder(name);
+        setFolders((prev) => [newFolder, ...prev]);
+        return newFolder;
+    };
+
+    const removeFolder = async (id) => {
+        await api.deleteFolder(id);
+        setFolders((prev) => prev.filter(f => f.id !== id));
+    };
+
     return (
-        <NotesContext.Provider value={{ notes, addNote, updateNote, deleteNote, getNote, searchQuery, setSearchQuery }}>
+        <NotesContext.Provider value={{ 
+            notes, addNote, updateNote, deleteNote, getNote, 
+            searchQuery, setSearchQuery,
+            folders, addFolder, removeFolder
+        }}>
             {children}
         </NotesContext.Provider>
     );

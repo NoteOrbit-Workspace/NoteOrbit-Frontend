@@ -1,14 +1,7 @@
 import React, { forwardRef } from 'react';
-import { Card, CardContent, Typography, IconButton, Box, CardActions, Chip, Tooltip } from '@mui/material';
-import EditIcon from '@mui/icons-material/Edit';
-import DeleteIcon from '@mui/icons-material/Delete';
-import ArchiveIcon from '@mui/icons-material/Archive';
-import UnarchiveIcon from '@mui/icons-material/Unarchive';
-import PushPinIcon from '@mui/icons-material/PushPin';
-import PushPinOutlinedIcon from '@mui/icons-material/PushPinOutlined';
-import EventIcon from '@mui/icons-material/Event';
-import RestoreIcon from '@mui/icons-material/Restore';
-import DeleteForeverIcon from '@mui/icons-material/DeleteForever';
+import { motion } from 'framer-motion';
+import { Card, CardContent, Typography, IconButton, Box, CardActions, Chip, Tooltip, LinearProgress } from '@mui/material';
+import { Edit3, Trash2, Archive, ArchiveRestore, Pin, PinOff, Calendar, RotateCcw, XCircle } from 'lucide-react';
 import { useTheme, alpha } from '@mui/material/styles';
 
 const NoteCard = forwardRef(({ title, content, date, tags = [], isArchived, isPinned, isDeleted, dueDate, color, onEdit, onDelete, onArchiveToggle, onPinToggle, onRestore, ...props }, ref) => {
@@ -16,22 +9,29 @@ const NoteCard = forwardRef(({ title, content, date, tags = [], isArchived, isPi
     
     // Determine background style
     const bgColor = color 
-        ? (theme.palette.mode === 'dark' ? alpha(color, 0.2) : alpha(color, 0.6)) 
-        : 'background.paper';
+        ? (theme.palette.mode === 'dark' ? alpha(color, 0.15) : alpha(color, 0.3)) 
+        : (theme.palette.mode === 'dark' ? alpha('#141218', 0.4) : alpha('#f3edf7', 0.4));
+
+    // Parse Checklists
+    const checkedMatch = (content || '').match(/<li data-list="checked">/g);
+    const uncheckedMatch = (content || '').match(/<li data-list="unchecked">/g);
+    const checkedCount = checkedMatch ? checkedMatch.length : 0;
+    const uncheckedCount = uncheckedMatch ? uncheckedMatch.length : 0;
+    const totalChecklistItems = checkedCount + uncheckedCount;
+    const progress = totalChecklistItems > 0 ? (checkedCount / totalChecklistItems) * 100 : 0;
 
     return (
-        <Card ref={ref} {...props} sx={{ 
+        <Card component={motion.div} ref={ref} {...props} sx={{ 
             display: 'flex', 
             flexDirection: 'column', 
-            borderRadius: 3, 
-            boxShadow: 2,
             backgroundColor: bgColor,
-            transition: 'all 0.3s ease-in-out',
-            border: color ? '1px solid transparent' : '1px solid',
-            borderColor: color ? 'transparent' : 'divider',
+            backdropFilter: 'blur(24px)',
+            border: `1px solid ${theme.palette.mode === 'light' ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.05)'}`,
+            boxShadow: '0 8px 32px 0 rgba(0, 0, 0, 0.05)',
+            transition: 'transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease',
             '&:hover': {
-                boxShadow: 6,
-                transform: 'translateY(-2px)'
+                transform: 'translateY(-4px)',
+                boxShadow: '0 12px 48px 0 rgba(0, 0, 0, 0.12)',
             }
         }}>
             <CardContent sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
@@ -43,7 +43,7 @@ const NoteCard = forwardRef(({ title, content, date, tags = [], isArchived, isPi
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                             <Tooltip title={isPinned ? "Unpin" : "Pin"}>
                                 <IconButton size="small" onClick={onPinToggle} sx={{ ml: 1, color: isPinned ? 'primary.main' : 'text.secondary' }}>
-                                    {isPinned ? <PushPinIcon fontSize="small" /> : <PushPinOutlinedIcon fontSize="small" />}
+                                    {isPinned ? <Pin size={18} fill="currentColor" /> : <PinOff size={18} />}
                                 </IconButton>
                             </Tooltip>
                         </Box>
@@ -54,7 +54,7 @@ const NoteCard = forwardRef(({ title, content, date, tags = [], isArchived, isPi
                     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mb: 2 }}>
                         {dueDate && (
                             <Chip 
-                                icon={<EventIcon fontSize="small" />}
+                                icon={<Calendar size={14} />}
                                 label={new Date(dueDate).toLocaleDateString()} 
                                 size="small" 
                                 variant="outlined" 
@@ -93,6 +93,25 @@ const NoteCard = forwardRef(({ title, content, date, tags = [], isArchived, isPi
                     }}
                     dangerouslySetInnerHTML={{ __html: content }}
                 />
+
+                {totalChecklistItems > 0 && (
+                    <Box sx={{ mt: 2 }}>
+                        <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
+                            <Typography variant="caption" color="text.secondary" fontWeight="bold">
+                                Checklist
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary" fontWeight="bold">
+                                {checkedCount} / {totalChecklistItems}
+                            </Typography>
+                        </Box>
+                        <LinearProgress 
+                            variant="determinate" 
+                            value={progress} 
+                            sx={{ borderRadius: 1, height: 6, backgroundColor: alpha(theme.palette.primary.main, 0.2) }}
+                        />
+                    </Box>
+                )}
+
             </CardContent>
             <CardActions sx={{ justifyContent: 'space-between', pt: 0, px: 2, pb: 2 }}>
                 <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>
@@ -103,12 +122,12 @@ const NoteCard = forwardRef(({ title, content, date, tags = [], isArchived, isPi
                         <>
                             <Tooltip title="Restore">
                                 <IconButton size="small" color="primary" onClick={onRestore}>
-                                    <RestoreIcon fontSize="small" />
+                                    <RotateCcw size={18} />
                                 </IconButton>
                             </Tooltip>
                             <Tooltip title="Delete Forever">
                                 <IconButton size="small" color="error" onClick={onDelete}>
-                                    <DeleteForeverIcon fontSize="small" />
+                                    <XCircle size={18} />
                                 </IconButton>
                             </Tooltip>
                         </>
@@ -116,17 +135,17 @@ const NoteCard = forwardRef(({ title, content, date, tags = [], isArchived, isPi
                         <>
                             <Tooltip title={isArchived ? "Unarchive" : "Archive"}>
                                 <IconButton size="small" sx={{ color: 'text.secondary' }} aria-label="archive" onClick={onArchiveToggle}>
-                                    {isArchived ? <UnarchiveIcon fontSize="small" /> : <ArchiveIcon fontSize="small" />}
+                                    {isArchived ? <ArchiveRestore size={18} /> : <Archive size={18} />}
                                 </IconButton>
                             </Tooltip>
                             <Tooltip title="Edit">
                                 <IconButton size="small" color="primary" aria-label="edit" onClick={onEdit}>
-                                    <EditIcon fontSize="small" />
+                                    <Edit3 size={18} />
                                 </IconButton>
                             </Tooltip>
                             <Tooltip title="Move to Trash">
                                 <IconButton size="small" color="error" aria-label="delete" onClick={onDelete}>
-                                    <DeleteIcon fontSize="small" />
+                                    <Trash2 size={18} />
                                 </IconButton>
                             </Tooltip>
                         </>
